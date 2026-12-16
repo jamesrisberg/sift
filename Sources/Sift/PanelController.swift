@@ -324,10 +324,16 @@ final class PanelController: NSObject, NSWindowDelegate, DockActions {
                                        screens: NSScreen.screens.map(\.visibleFrame)) ?? mouseScreenCenteredFrame()
     }
 
-    func toggle() {
+    func toggle(_ transition: HUDPanelTransition = HUDPanelTransition()) {
         if mode == .parked { return unpark() }
         // The strip never takes key status, so for it "shown" is enough to hide.
-        isShown && (panel.isKeyWindow || mode == .compact) ? hide() : show()
+        if isShown && (panel.isKeyWindow || mode == .compact) {
+            var hideTransition = transition
+            if hideTransition.to == nil { hideTransition.to = transition.from }
+            hide(hideTransition)
+        } else {
+            show(transition)
+        }
     }
 
     // MARK: - Modes

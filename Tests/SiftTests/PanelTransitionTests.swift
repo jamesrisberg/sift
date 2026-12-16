@@ -147,4 +147,25 @@ final class PanelTransitionTests: XCTestCase {
         XCTAssertEqual(panel.panel.frame, panel.stripFrame())
         XCTAssertEqual(panel.mode, .compact)
     }
+
+    func testCommandHotKeysReportsManifestShortcutsInHello() throws {
+        var chords: [HUDHotKey] = []
+        var nextID: UInt32 = 1
+        let fake = HUDCommandHotKeys.Registrar(
+            register: { key, _, _ in chords.append(key); defer { nextID += 1 }; return nextID },
+            unregister: { _ in }
+        )
+        let hostFile = Self.home.appending(path: "host-\(UUID().uuidString).json")
+        let keys = HUDCommandHotKeys(runner: HUDCommandRunner(router: host.router),
+                                     enabled: true, hostURL: hostFile, registrar: fake)
+        host.router.commandHotKeys = keys
+        keys.evaluate()
+
+        var hello: [String: Any] = [:]
+        host.router.handle("hello", args: [:]) { hello = $0 }
+        let state = try XCTUnwrap(HUDCommandHotKeys.State(reply: hello))
+        XCTAssertEqual(state.registered, ["toggle"])
+        XCTAssertFalse(state.hosted)
+        XCTAssertEqual(chords.map(\.canonical), [HUDHotKey(key: "/", modifiers: ["option"]).canonical])
+    }
 }

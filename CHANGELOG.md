@@ -6,6 +6,12 @@ All notable changes to Sift are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Commands for MacHUD's search bar and Shortcuts page: Show Sift (`⌥/`), Reveal in Sift, and Open Folder in Sift.
+
+### Changed
+- MacHUD now manages Sift's `⌥/` shortcut while running; Sift falls back to its manifest default when run standalone (HUDKit contract 0.6).
+
 ## [0.3.3] - 2026-11-14
 
 ### Fixed

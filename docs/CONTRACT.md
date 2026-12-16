@@ -13,7 +13,9 @@ app over a Unix socket. The shared parts are specified in HUDKit's [CONTRACT.md]
   `browser` (symbol `square.grid.2x2`, `kind: windowed`, `order: 1`, default 900x560, compact 340x64
   (the dock strip along the bottom with three targets; it grows with the target count and is 64
   wide on a side edge), capability `acceptsFileDrop` (handled by `action drop`), settings schema
-  `settings.json`).
+  `settings.json`), plus `commands` (`toggle` with default shortcut `⌥/`, `reveal`, and `navigate`).
+  Shortcuts are registered through `HUDCommandHotKeys` so MacHUD hosts them while running and Sift
+  falls back to its manifest defaults when standalone.
 - Windowed: MacHUD places, parks, dismisses and summons the browser. `panel show from=<edge>
   anchor=x,y,w,h` slides it out of the dock (`HUDAnimation.slide(in:)`, 0.22 s), `panel hide
   to=<edge>` slides it back (0.18 s). MacHUD sends `reason=click` (a dock click) or
