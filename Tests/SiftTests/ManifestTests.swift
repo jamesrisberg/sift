@@ -54,6 +54,28 @@ final class ManifestTests: XCTestCase {
         XCTAssertEqual(ControlHost.builtinManifest, try HUDManifest.decode(Data(contentsOf: resources.appending(path: HUDManifest.fileName))))
     }
 
+    /// Every command is valid (HUDKit's rules: ids, one panel or action, an action listed in the
+    /// panel's `verbs`, hotkeys) and names an action `performAction` handles. Static on purpose:
+    /// a test never runs a command, since a real one may act on the user's Mac.
+    @MainActor
+    func testCommandsAreValidAndHandled() throws {
+        let manifest = try HUDManifest.decode(Data(contentsOf: resources.appending(path: HUDManifest.fileName)))
+        try manifest.validate()
+        XCTAssertEqual(manifest.usableCommands.count, manifest.commands.count)
+        XCTAssertFalse(manifest.commands.isEmpty)
+        for command in manifest.commands {
+            if let action = command.action {
+                XCTAssertTrue(ControlHost.actions.contains(action), "command \(command.id): performAction does not handle \(action)")
+            }
+        }
+        let toggle = try XCTUnwrap(manifest.command(id: "toggle"))
+        XCTAssertEqual(toggle.panel, ControlHost.panelID)
+        XCTAssertEqual(toggle.hotkey?.canonical, HUDHotKey(key: "/", modifiers: ["option"]).canonical)
+        let navigate = try XCTUnwrap(manifest.command(id: "navigate"))
+        XCTAssertEqual(navigate.action, "navigate")
+        XCTAssertEqual(navigate.args, ["show": "1"])
+    }
+
     func testInfoPlist() throws {
         let data = try Data(contentsOf: resources.appending(path: "Info.plist"))
         let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])

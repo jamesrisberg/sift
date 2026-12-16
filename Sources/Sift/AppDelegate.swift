@@ -8,7 +8,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var panel: PanelController!
     private var statusItem: NSStatusItem!
     private var control: ControlHost!
-    static let hotKey = HUDHotKey(key: "/", modifiers: ["option"])
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         HUDEditMenu.install(appName: "Sift")
@@ -29,8 +28,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             control.router.menuProvider = { [weak self] in self?.statusItem?.menu }
             // The `menuBar.consumed` opt-out lives in <data directory>/menubar.json, so it follows SIFT_HOME.
             HUDStatusItemPolicy.attach(statusItem, appID: control.manifest.id, store: .home(AppEnvironment.dataDirectory))
-            if AppEnvironment.hotKeysEnabled,
-               HUDHotKeyCenter.shared.register(Self.hotKey, onPress: { [weak self] in self?.panel.toggle() }) == nil {
+            // Shortcuts are the manifest's `commands`. MacHUD hosts them while running; on its
+            // own, Sift registers its defaults and runs them through its router.
+            let hotKeys = HUDCommandHotKeys.attach(HUDCommandRunner(router: control.router),
+                                                   enabled: AppEnvironment.hotKeysEnabled)
+            if !hotKeys.failed.isEmpty {
                 model.flash("Option-/ is taken by another app; use the menu bar icon", error: true)
             }
         }

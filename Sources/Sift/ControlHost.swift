@@ -8,6 +8,7 @@ import HUDKit
 @MainActor
 final class ControlHost: HUDPanelHost {
     static let panelID = "browser"
+    static let actions = ["show", "hide", "toggle", "navigate", "reveal", "send", HUDDrop.action]
 
     /// Used when running outside a bundle (e.g. `swift run`); mirrors Sources/Sift/Resources/machud.json.
     static let builtinManifest = HUDManifest(id: "xyz.machud.sift", name: "Sift", socket: "sift", panels: [
@@ -16,6 +17,17 @@ final class ControlHost: HUDPanelHost {
                           capabilities: ["acceptsFileDrop"],
                           verbs: ["show", "hide", "toggle", "frame", "mode", "navigate", "reveal", "send", "drop"],
                           settingsSchema: "settings.json", kind: .windowed, order: 1),
+    ], commands: [
+        HUDCommand(id: "toggle", title: "Show Sift", help: "Show or hide the Sift file browser.",
+                   panel: panelID, hotkey: HUDHotKey(key: "/", modifiers: ["option"]),
+                   keywords: ["files", "browser", "finder"]),
+        HUDCommand(id: "reveal", title: "Reveal in Sift", help: "Open Sift at a file or folder with it selected.",
+                   action: "reveal", input: HUDCommand.Input(arg: "path", placeholder: "Path to file or folder"),
+                   keywords: ["files", "folder", "finder", "open"]),
+        HUDCommand(id: "navigate", title: "Open Folder in Sift", help: "Navigate Sift's active pane to a folder.",
+                   action: "navigate", args: ["show": "1"],
+                   input: HUDCommand.Input(arg: "path", placeholder: "Folder path (e.g. ~/Downloads)"),
+                   keywords: ["folder", "directory", "files"]),
     ])
 
     let manifest: HUDManifest
@@ -74,6 +86,7 @@ final class ControlHost: HUDPanelHost {
 
     func showPanel(_ id: String) throws { try check(id); routed { panel.show() } }
     func hidePanel(_ id: String) throws { try check(id); routed { panel.hide() } }
+    func togglePanel(_ id: String) throws { try check(id); routed { panel.toggle() } }
 
     /// MacHUD's dock: `from=` slides out of that edge, `reason=hover` fades in fast without focus.
     func showPanel(_ id: String, options: [String: String]) throws {
@@ -85,6 +98,11 @@ final class ControlHost: HUDPanelHost {
     func hidePanel(_ id: String, options: [String: String]) throws {
         try check(id)
         routed { panel.hide(HUDPanelTransition(options)) }
+    }
+
+    func togglePanel(_ id: String, options: [String: String]) throws {
+        try check(id)
+        routed { panel.toggle(HUDPanelTransition(options)) }
     }
 
     func setPanelFrame(_ id: String, frame: CGRect) throws {
@@ -172,7 +190,10 @@ final class ControlHost: HUDPanelHost {
                 done(["ok": true, "visible": panel.isShown])
             case "navigate":
                 let url = try folder(args["path"])
+                let show = args["show"].map { ["1", "true", "yes", "on"].contains($0.lowercased()) } ?? false
+                if show, panel.mode != .full { panel.setMode(.full) }
                 model.navigateActivePane(to: url)
+                if show { panel.show() }
                 done(["ok": true, "path": url.path(percentEncoded: false)])
             case "reveal":
                 guard let path = args["path"], !path.isEmpty else { throw HUDControlError.invalid("path= required") }

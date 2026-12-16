@@ -15,5 +15,32 @@
       "verbs": ["show", "hide", "toggle", "frame", "mode", "navigate", "reveal", "send", "drop"],
       "settingsSchema": "settings.json"
     }
+  ],
+  "commands": [
+    {
+      "id": "toggle",
+      "title": "Show Sift",
+      "help": "Show or hide the Sift file browser.",
+      "panel": "browser",
+      "hotkey": {"key": "/", "modifiers": ["option"]},
+      "keywords": ["files", "browser", "finder"]
+    },
+    {
+      "id": "reveal",
+      "title": "Reveal in Sift",
+      "help": "Open Sift at a file or folder with it selected.",
+      "action": "reveal",
+      "input": {"arg": "path", "placeholder": "Path to file or folder"},
+      "keywords": ["files", "folder", "finder", "open"]
+    },
+    {
+      "id": "navigate",
+      "title": "Open Folder in Sift",
+      "help": "Navigate Sift's active pane to a folder.",
+      "action": "navigate",
+      "args": {"show": "1"},
+      "input": {"arg": "path", "placeholder": "Folder path (e.g. ~/Downloads)"},
+      "keywords": ["folder", "directory", "files"]
+    }
   ]
 }

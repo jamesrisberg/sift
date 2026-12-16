@@ -239,8 +239,8 @@ final class PanelController: NSObject, NSWindowDelegate, DockActions {
                 panel.setFrame(target, display: false)
                 panel.orderFrontRegardless()
             }
-            // Mid-hide the panel may be part-way toward the dock: bring it back as it fades in.
-            HUDAnimation.animate(panel, to: panel.frame == target ? nil : target, alpha: 1, duration: motion.duration,
+            // Replace a pending hide's frame animation even before it has moved the window.
+            HUDAnimation.animate(panel, to: target, alpha: 1, duration: motion.duration,
                                  timing: HUDAnimation.revealTiming, completion: finish)
         }
         // Click/summon shows bring the browser (a normal window) forward and activate Sift;
@@ -324,10 +324,16 @@ final class PanelController: NSObject, NSWindowDelegate, DockActions {
                                        screens: NSScreen.screens.map(\.visibleFrame)) ?? mouseScreenCenteredFrame()
     }
 
-    func toggle() {
+    func toggle(_ transition: HUDPanelTransition = HUDPanelTransition()) {
         if mode == .parked { return unpark() }
         // The strip never takes key status, so for it "shown" is enough to hide.
-        isShown && (panel.isKeyWindow || mode == .compact) ? hide() : show()
+        if isShown && (panel.isKeyWindow || mode == .compact) {
+            var hideTransition = transition
+            if hideTransition.to == nil { hideTransition.to = transition.from }
+            hide(hideTransition)
+        } else {
+            show(transition)
+        }
     }
 
     // MARK: - Modes
