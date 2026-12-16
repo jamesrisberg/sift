@@ -6,6 +6,8 @@ All notable changes to Sift are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
 ### Added
 - Commands for MacHUD's search bar and Shortcuts page: Show Sift (`⌥/`), Reveal in Sift, and Open Folder in Sift.
 
