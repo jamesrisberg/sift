@@ -1,4 +1,5 @@
 import AppKit
+import FileKit
 import HUDKit
 @testable import Sift
 import XCTest
@@ -167,5 +168,41 @@ final class PanelTransitionTests: XCTestCase {
         XCTAssertEqual(state.registered, ["toggle"])
         XCTAssertFalse(state.hosted)
         XCTAssertEqual(chords.map(\.canonical), [HUDHotKey(key: "/", modifiers: ["option"]).canonical])
+    }
+
+    func testNavigateWithShowFlagShowsSiftInFullModeWhileBareNavigateLeavesVisibilityUnchanged() throws {
+        let dirA = Self.home.appending(path: "nav-a-\(UUID().uuidString)")
+        let dirB = Self.home.appending(path: "nav-b-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dirA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dirB, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: dirA)
+            try? FileManager.default.removeItem(at: dirB)
+        }
+
+        func call(_ args: [String: String]) -> [String: Any] {
+            var reply: [String: Any] = [:]
+            host.router.handle("action", args: args) { reply = $0 }
+            return reply
+        }
+
+        XCTAssertFalse(panel.isShown)
+        let bare = call(["name": "navigate", "path": dirA.path(percentEncoded: false)])
+        XCTAssertEqual(bare["ok"] as? Bool, true, "\(bare)")
+        XCTAssertFalse(panel.isShown, "bare CLI navigate leaves visibility unchanged")
+        XCTAssertEqual(panel.model.activePane.current.normalizedFileURL, dirA.normalizedFileURL)
+
+        // From compact (dock) mode, navigate with show=1 switches to full and shows Sift.
+        panel.setMode(.compact)
+        panel.hide()
+        settle(0.2)
+        XCTAssertEqual(panel.mode, .compact)
+        XCTAssertFalse(panel.isShown)
+
+        let shown = call(["name": "navigate", "path": dirB.path(percentEncoded: false), "show": "1"])
+        XCTAssertEqual(shown["ok"] as? Bool, true, "\(shown)")
+        XCTAssertEqual(panel.mode, .full)
+        XCTAssertTrue(panel.isShown)
+        XCTAssertEqual(panel.model.activePane.current.normalizedFileURL, dirB.normalizedFileURL)
     }
 }

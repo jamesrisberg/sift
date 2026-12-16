@@ -41,7 +41,7 @@ app over a Unix socket. The shared parts are specified in HUDKit's [CONTRACT.md]
 | `settings get` | `key=` (optional) | `defaultFolder` (path, empty = reopen last folder), `collisionPolicy` (`keepBoth`, `replace`, `skip`), `showHidden`, `rulesAutoApply`, `launchMode` (`dock`, `full`, `last`; default `dock`), `dock.position` (`bottom`, `top`, `left`, `right`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight`) |
 | `settings set` | `key=value ...` | validates every value before applying any |
 | `settings schema` | | `{schema}` from `settings.json` |
-| `action navigate` | `path=` | opens the folder in the active pane (visibility unchanged) |
+| `action navigate` | `path=`, `show=1` (optional) | opens the folder in the active pane (visibility unchanged unless `show=1`, which switches to full mode and shows the panel) |
 | `action reveal` | `path=` | opens the item's folder with the item selected, switches to full mode and shows the panel |
 | `action send` | `path=` (comma-separated for several), `target=` (name or 1-based number), `copy=1` (optional) | moves (or copies) through the undo journal; returns `{target, moved, results}` |
 | `action drop` | `paths=` (HUDKit's drop encoding: percent-encoded paths joined with `\|`) | files dropped on Sift's MacHUD dock button. Opens the folder of the first dropped item that exists with it selected; several items select every dropped item in that folder (the others are skipped). Switches to full mode and shows the panel. Returns `{folder, selected, skipped}`; `drop needs paths=` without paths, `nothing at <path>` when none exists |

@@ -25,7 +25,8 @@ final class ControlHost: HUDPanelHost {
                    action: "reveal", input: HUDCommand.Input(arg: "path", placeholder: "Path to file or folder"),
                    keywords: ["files", "folder", "finder", "open"]),
         HUDCommand(id: "navigate", title: "Open Folder in Sift", help: "Navigate Sift's active pane to a folder.",
-                   action: "navigate", input: HUDCommand.Input(arg: "path", placeholder: "Folder path (e.g. ~/Downloads)"),
+                   action: "navigate", args: ["show": "1"],
+                   input: HUDCommand.Input(arg: "path", placeholder: "Folder path (e.g. ~/Downloads)"),
                    keywords: ["folder", "directory", "files"]),
     ])
 
@@ -189,7 +190,10 @@ final class ControlHost: HUDPanelHost {
                 done(["ok": true, "visible": panel.isShown])
             case "navigate":
                 let url = try folder(args["path"])
+                let show = args["show"].map { ["1", "true", "yes", "on"].contains($0.lowercased()) } ?? false
+                if show, panel.mode != .full { panel.setMode(.full) }
                 model.navigateActivePane(to: url)
+                if show { panel.show() }
                 done(["ok": true, "path": url.path(percentEncoded: false)])
             case "reveal":
                 guard let path = args["path"], !path.isEmpty else { throw HUDControlError.invalid("path= required") }

@@ -71,6 +71,9 @@ final class ManifestTests: XCTestCase {
         let toggle = try XCTUnwrap(manifest.command(id: "toggle"))
         XCTAssertEqual(toggle.panel, ControlHost.panelID)
         XCTAssertEqual(toggle.hotkey?.canonical, HUDHotKey(key: "/", modifiers: ["option"]).canonical)
+        let navigate = try XCTUnwrap(manifest.command(id: "navigate"))
+        XCTAssertEqual(navigate.action, "navigate")
+        XCTAssertEqual(navigate.args, ["show": "1"])
     }
 
     func testInfoPlist() throws {

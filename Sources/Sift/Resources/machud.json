@@ -38,6 +38,7 @@
       "title": "Open Folder in Sift",
       "help": "Navigate Sift's active pane to a folder.",
       "action": "navigate",
+      "args": {"show": "1"},
       "input": {"arg": "path", "placeholder": "Folder path (e.g. ~/Downloads)"},
       "keywords": ["folder", "directory", "files"]
     }
