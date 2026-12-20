@@ -6,6 +6,11 @@ All notable changes to Sift are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-20
+
+### Fixed
+- Rebuilt against HUDKit 0.6.1: windowed Sift panels now clamp to the display's `visibleFrame` and automatically re-fit when an external monitor is unplugged or the Mac wakes, so the top bar cannot get stranded above the menu bar.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added
