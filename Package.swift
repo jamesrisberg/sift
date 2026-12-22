@@ -22,11 +22,12 @@ let package = Package(
         // rename templates, tags, search. No UI.
         .target(
             name: "FileKit",
+            dependencies: [.product(name: "HUDFileSearch", package: "hudkit")],
             path: "Sources/FileKit"
         ),
         .executableTarget(
             name: "Sift",
-            dependencies: ["FileKit", .product(name: "HUDKit", package: "hudkit")],
+            dependencies: ["FileKit", .product(name: "HUDFileSearch", package: "hudkit"), .product(name: "HUDKit", package: "hudkit")],
             path: "Sources/Sift",
             // Bundle files, assembled into the .app by hudkit/scripts/hud-build.sh.
             exclude: ["Resources"]

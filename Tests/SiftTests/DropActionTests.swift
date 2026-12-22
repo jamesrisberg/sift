@@ -1,3 +1,4 @@
+import HUDFileSearch
 import AppKit
 import FileKit
 import HUDKit
@@ -104,5 +105,37 @@ final class DropActionTests: XCTestCase {
         let panel = ControlHost.builtinManifest.panels[0]
         XCTAssertTrue(panel.capabilities.contains(HUDDrop.capability))
         XCTAssertTrue(panel.verbs.contains(HUDDrop.action))
+    }
+
+    func testFindSnapshotPreservesOrderAndBackRestoresFilter() throws {
+        let pane = model.activePane
+        pane.navigate(to: path("a"))
+        pane.filter.searchText = "four"
+        let files = [path("a/three.txt"), path("a/one two.txt")]
+        let snapshot = try FileSearchSnapshot(paths: files.map(\.path), truncated: true).encoded()
+        var reply: [String: Any] = [:]
+        host.router.handle("action", args: ["name": "findResults", "q": "confidential", "snapshot": snapshot,
+                                           "selected": files[1].path]) { reply = $0 }
+        XCTAssertEqual(reply["ok"] as? Bool, true)
+        settle { !pane.isSearching }
+        XCTAssertEqual(pane.visible.map(\.url), files)
+        XCTAssertEqual(pane.focus, files[1])
+        XCTAssertTrue(pane.resultsTruncated)
+        XCTAssertEqual(host.panelStates.first?.status, "MacHUD snapshot")
+        pane.filter.searchText = "three"
+        XCTAssertEqual(pane.visible.map(\.url), [files[0]])
+        pane.goBack()
+        XCTAssertEqual(pane.current, path("a"))
+        XCTAssertEqual(pane.filter.searchText, "four")
+        XCTAssertFalse(pane.isVirtual)
+    }
+
+    func testInvalidFindLeavesPaneAlone() {
+        for args in [["name": "find", "q": "  "], ["name": "findResults", "q": "word", "snapshot": "{}"]] {
+            var reply: [String: Any] = [:]
+            host.router.handle("action", args: args) { reply = $0 }
+            XCTAssertEqual(reply["ok"] as? Bool, false)
+            XCTAssertFalse(model.activePane.isVirtual)
+        }
     }
 }

@@ -78,7 +78,7 @@ struct PaneToolbar: View {
         HStack(spacing: 2) {
             Group {
                 Button { pane.goBack() } label: { ToolbarIcon("chevron.left") }
-                    .disabled(!pane.history.canGoBack)
+                    .disabled(!pane.isVirtual && !pane.history.canGoBack)
                     .help("Back (Cmd-[)")
                 Button { pane.goForward() } label: { ToolbarIcon("chevron.right") }
                     .disabled(!pane.history.canGoForward)

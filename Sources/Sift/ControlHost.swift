@@ -1,5 +1,6 @@
 import AppKit
 import FileKit
+import HUDFileSearch
 import HUDKit
 
 /// Sift's side of the MacHUD contract: serves the control socket at
@@ -8,14 +9,14 @@ import HUDKit
 @MainActor
 final class ControlHost: HUDPanelHost {
     static let panelID = "browser"
-    static let actions = ["show", "hide", "toggle", "navigate", "reveal", "send", HUDDrop.action]
+    static let actions = ["show", "hide", "toggle", "navigate", "reveal", "find", "findResults", "send", HUDDrop.action]
 
     /// Used when running outside a bundle (e.g. `swift run`); mirrors Sources/Sift/Resources/machud.json.
     static let builtinManifest = HUDManifest(id: "xyz.machud.sift", name: "Sift", socket: "sift", panels: [
         HUDManifest.Panel(id: panelID, title: "Sift", symbol: "square.grid.2x2",
                           defaultSize: HUDSize(PanelController.fullSize), compactSize: HUDSize(PanelController.compactSize),
                           capabilities: ["acceptsFileDrop"],
-                          verbs: ["show", "hide", "toggle", "frame", "mode", "navigate", "reveal", "send", "drop"],
+                          verbs: ["show", "hide", "toggle", "frame", "mode", "navigate", "reveal", "find", "findResults", "send", "drop"],
                           settingsSchema: "settings.json", kind: .windowed, order: 1),
     ], commands: [
         HUDCommand(id: "toggle", title: "Show Sift", help: "Show or hide the Sift file browser.",
@@ -75,7 +76,9 @@ final class ControlHost: HUDPanelHost {
 
     var panelStates: [HUDPanelState] {
         let pane = model.activePane
-        let status = pane.virtualView?.title ?? RulePaths.string(pane.current)
+        let status: String
+        if case .snapshot = pane.virtualView?.kind { status = "MacHUD snapshot" }
+        else { status = pane.virtualView?.title ?? RulePaths.string(pane.current) }
         return [HUDPanelState(id: Self.panelID, visible: panel.isShown, mode: panel.mode,
                               badge: String(pane.items.count), status: status)]
     }
@@ -188,6 +191,15 @@ final class ControlHost: HUDPanelHost {
                 default: panel.isShown ? panel.hide() : panel.show()
                 }
                 done(["ok": true, "visible": panel.isShown])
+            case "find", "findResults":
+                let text = (args["q"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty, text.utf8.count <= 4096 else { throw HUDControlError.invalid("invalid q=") }
+                let snapshot = name == "findResults" ? try FileSearchSnapshot.decode(args["snapshot"] ?? "") : nil
+                let selected = args["selected"].flatMap { $0.hasPrefix("/") ? URL(filePath: $0) : nil }
+                if panel.mode != .full { panel.setMode(.full) }
+                model.activePane.find(text, selected: selected, snapshot: snapshot)
+                panel.show()
+                done(["ok": true, "query": text])
             case "navigate":
                 let url = try folder(args["path"])
                 let show = args["show"].map { ["1", "true", "yes", "on"].contains($0.lowercased()) } ?? false
@@ -233,7 +245,7 @@ final class ControlHost: HUDPanelHost {
                 done(["ok": true, "target": target.name, "moved": ops.compactMap(\.resultURL).count,
                       "results": ops.compactMap { $0.resultURL?.path(percentEncoded: false) }])
             default:
-                throw HUDControlError.invalid("unknown action \(name) (navigate, reveal, send, drop)")
+                throw HUDControlError.invalid("unknown action \(name) (navigate, reveal, find, findResults, send, drop)")
             }
         } catch {
             done(["ok": false, "error": "\(error)"])

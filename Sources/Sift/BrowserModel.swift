@@ -1,5 +1,6 @@
 import AppKit
 import FileKit
+import HUDFileSearch
 import Observation
 
 /// One browser pane: a location with history, its listing, selection and view options.
@@ -26,6 +27,9 @@ final class BrowserModel: Identifiable {
     var filter = FilterCriteria() {
         didSet {
             guard filter != oldValue else { return }
+            if filter.sortBy != oldValue.sortBy || filter.sortAscending != oldValue.sortAscending {
+                snapshotOrder = nil
+            }
             if filter.searchText != oldValue.searchText { searchTextChanged() }
             refilter()
         }
@@ -180,8 +184,11 @@ final class BrowserModel: Identifiable {
         var criteria = filter
         // Search results already match the query term by term; do not filter them again
         // by the whole string.
-        if case .search = virtualView?.kind { criteria.searchText = "" }
+        if virtualView?.isSearch == true { criteria.searchText = "" }
         visible = criteria.apply(to: items)
+        if let order = snapshotOrder {
+            visible.sort { order[$0.url, default: .max] < order[$1.url, default: .max] }
+        }
         let shown = Set(visible.map(\.url))
         selection = selection.intersection(shown)
         if let f = focus, !shown.contains(f) { focus = nil }
@@ -190,13 +197,48 @@ final class BrowserModel: Identifiable {
 
     // MARK: - Search and smart views
 
-    private func searchTextChanged() {
+    @ObservationIgnored private var beforeFind: (FilterCriteria, SearchScope)?
+    @ObservationIgnored private var settingSearch = false
+    @ObservationIgnored private var pendingSelection: URL?
+    @ObservationIgnored private var snapshotOrder: [URL: Int]?
+
+    /// A launcher search borrows the active pane. Back restores its folder and filters.
+    func find(_ text: String, selected: URL?, snapshot: FileSearchSnapshot? = nil) {
+        if isVirtual { closeVirtualView(reload: false) }
+        beforeFind = (filter, searchScope)
+        settingSearch = true
+        filter = FilterCriteria()
+        searchScope = snapshot == nil ? .spotlight : .folder
+        filter.searchText = snapshot == nil ? text : ""
+        settingSearch = false
+        pendingSelection = selected
         searchTask?.cancel()
-        let query = filter.searchText.trimmingCharacters(in: .whitespaces)
+        isLoading = false
+        guard let snapshot else {
+            runSearch(text)
+            return
+        }
+        enterVirtual(VirtualView(kind: .snapshot(text)))
+        let gen = generation
+        let urls = snapshot.paths.map { URL(filePath: $0).normalizedFileURL }
+        snapshotOrder = Dictionary(urls.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+        searchTask = Task { [weak self] in
+            let files = await Task.detached(priority: .userInitiated) {
+                urls.filter { FileManager.default.fileExists(atPath: $0.path) }.map(FileItem.init(url:))
+            }.value
+            guard let self, gen == self.generation, !Task.isCancelled else { return }
+            self.setResults(files, truncated: snapshot.truncated, select: selected.map { [$0] } ?? [])
+        }
+    }
+
+    private func searchTextChanged() {
+        guard !settingSearch else { return }
+        searchTask?.cancel()
+        let query = filter.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         // Smart views filter their results locally with the search field.
         if let view = virtualView, !view.isSearch { return }
         guard searchScope != .folder, !query.isEmpty else {
-            if case .search = virtualView?.kind { closeVirtualView() }
+            if virtualView?.isSearch == true { closeVirtualView() }
             return
         }
         searchTask = Task { [weak self] in
@@ -208,7 +250,9 @@ final class BrowserModel: Identifiable {
 
     private func runSearch(_ query: String) {
         let root: URL
-        if case let .search(_, _, previousRoot) = virtualView?.kind { root = previousRoot } else { root = current }
+        snapshotOrder = nil
+        if beforeFind != nil { root = FileManager.default.homeDirectoryForCurrentUser }
+        else if case let .search(_, _, previousRoot) = virtualView?.kind { root = previousRoot } else { root = current }
         stopVirtualQueries()
         enterVirtual(VirtualView(kind: .search(query: query, scope: searchScope, root: root)))
         let gen = generation
@@ -230,12 +274,15 @@ final class BrowserModel: Identifiable {
                 }
             }
         case .spotlight:
-            startSpotlight(SpotlightQuery(predicate: SpotlightQuery.nameContains(query), scopes: [root], limit: 1_000), gen: gen)
+            let fromBar = beforeFind != nil
+            let predicate = fromBar ? FileNameQuery.launcherPredicate(query) : SpotlightQuery.nameContains(query)
+            startSpotlight(SpotlightQuery(predicate: predicate, scopes: [root], limit: 1_000), gen: gen, fromBar: fromBar)
         }
     }
 
     /// Shows Recents or Large Files in this pane.
     func showSmartView(_ kind: VirtualView.Kind) {
+        if beforeFind != nil { closeVirtualView(reload: false) }
         stopVirtualQueries()
         searchTask?.cancel()
         enterVirtual(VirtualView(kind: kind))
@@ -255,7 +302,7 @@ final class BrowserModel: Identifiable {
             startSpotlight(SpotlightQuery(predicate: SpotlightQuery.largerThan(VirtualView.largeFileBytes),
                                           sortBy: [NSSortDescriptor(key: NSMetadataItemFSSizeKey, ascending: false)],
                                           limit: 300), gen: gen, skipFolders: true)
-        case .search:
+        case .search, .snapshot:
             break
         }
     }
@@ -290,7 +337,15 @@ final class BrowserModel: Identifiable {
             filter.sortAscending = ascending
         }
         savedSort = nil
-        if searchScope != .folder { filter.searchText = "" }
+        settingSearch = true
+        snapshotOrder = nil
+        pendingSelection = nil
+        if let (saved, scope) = beforeFind {
+            filter = saved
+            searchScope = scope
+            beforeFind = nil
+        } else if searchScope != .folder { filter.searchText = "" }
+        settingSearch = false
         items = []
         visible = []
         selection = []
@@ -300,18 +355,20 @@ final class BrowserModel: Identifiable {
         app?.paneDidChange()
     }
 
-    private func startSpotlight(_ query: SpotlightQuery, gen: Int, skipFolders: Bool = false) {
+    private func startSpotlight(_ query: SpotlightQuery, gen: Int, skipFolders: Bool = false, fromBar: Bool = false) {
         spotlight = query
         query.onResults = { [weak self] urls, _ in
             guard let self, gen == self.generation else { return }
             Task { [weak self] in
                 let found = await Task.detached(priority: .userInitiated) {
-                    urls.filter { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
+                    urls.filter { (!fromBar || FileNameQuery.includes($0.path)) && FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
                         .map(FileItem.init(url:))
                         .filter { !skipFolders || (!$0.isBrowsable && $0.url.pathExtension != "app") }
                 }.value
                 guard let self, gen == self.generation else { return }
-                self.setResults(found, truncated: urls.count >= 300 && skipFolders)
+                let select = self.selection.isEmpty ? self.pendingSelection.map { [$0] } ?? [] : []
+                self.setResults(found, truncated: (urls.count >= 300 && skipFolders) || urls.count >= 1_000, select: select)
+                if !self.selection.isEmpty { self.pendingSelection = nil }
             }
         }
         if !query.start() {
@@ -471,6 +528,7 @@ enum SearchScope: String, CaseIterable, Identifiable {
 struct VirtualView: Equatable {
     enum Kind: Equatable {
         case search(query: String, scope: SearchScope, root: URL)
+        case snapshot(String)
         case recents
         case largeFiles
     }
@@ -479,13 +537,19 @@ struct VirtualView: Equatable {
 
     var kind: Kind
 
-    var isSearch: Bool { if case .search = kind { true } else { false } }
+    var isSearch: Bool {
+        switch kind {
+        case .search: true
+        default: false
+        }
+    }
 
     var title: String {
         switch kind {
         case let .search(query, scope, root):
             scope == .spotlight ? "Spotlight: \u{201C}\(query)\u{201D} in \(root.lastPathComponent)"
                 : "\u{201C}\(query)\u{201D} in \(root.lastPathComponent) and subfolders"
+        case .snapshot(let query): "MacHUD snapshot · " + query
         case .recents: "Recents"
         case .largeFiles: "Large Files"
         }
@@ -493,7 +557,7 @@ struct VirtualView: Equatable {
 
     var symbol: String {
         switch kind {
-        case .search: "magnifyingglass"
+        case .search, .snapshot: "magnifyingglass"
         case .recents: "clock"
         case .largeFiles: "externaldrive"
         }

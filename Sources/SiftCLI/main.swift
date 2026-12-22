@@ -21,6 +21,8 @@ usage: sift <command> [key=value ...]
   panel mode id=browser full|compact|parked
   action navigate path=<folder>
   action reveal path=<file>
+  action find q=<query> [selected=<path>]
+  action findResults q=<query> snapshot=<JSON> [selected=<path>]
   action send path=<file>[,<file>...] target=<name or number>
   action drop paths=<path%20encoded|...>   what a MacHUD dock drop sends
   settings get [key=]  |  settings set key=value ...
@@ -43,6 +45,7 @@ if command == "action", arguments.count > 1, !arguments[1].contains("=") {
 arguments = arguments.map { arg in
     guard let eq = arg.firstIndex(of: "="), arg[arg.index(after: eq)...].hasPrefix("~") else { return arg }
     let key = arg[..<eq], value = String(arg[arg.index(after: eq)...])
+    guard ["path", "selected", "target", "defaultFolder"].contains(key) else { return arg }
     let expanded = value.split(separator: ",").map { ($0 as NSString).expandingTildeInPath }.joined(separator: ",")
     return "\(key)=\(expanded)"
 }

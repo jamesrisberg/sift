@@ -150,6 +150,7 @@ Full reference: [docs/CONTRACT.md](docs/CONTRACT.md).
 sift hello
 sift panel mode id=browser compact
 sift action navigate path=~/Downloads
+sift action find q="release notes"
 sift action send path=~/Downloads/report.pdf target=Documents
 sift settings set collisionPolicy=skip
 sift watch

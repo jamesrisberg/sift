@@ -20,7 +20,7 @@ final class ManifestTests: XCTestCase {
         XCTAssertEqual(panel.compactSize, HUDSize(width: 340, height: 64), "the dock strip along the bottom with three targets")
         XCTAssertEqual(panel.kind, .windowed, "MacHUD places, parks, dismisses and summons the browser")
         XCTAssertEqual(panel.capabilities, ["acceptsFileDrop"])
-        for verb in ["show", "hide", "toggle", "frame", "mode", "navigate", "reveal", "send"] { XCTAssertTrue(panel.verbs.contains(verb), verb) }
+        for verb in ["show", "hide", "toggle", "frame", "mode", "navigate", "reveal", "send", "find", "findResults"] { XCTAssertTrue(panel.verbs.contains(verb), verb) }
         let schema = try XCTUnwrap(panel.settingsSchema)
         let settings = try JSONSerialization.jsonObject(with: Data(contentsOf: resources.appending(path: schema))) as? [String: Any]
         let keys = (settings?["settings"] as? [[String: Any]])?.compactMap { $0["key"] as? String }

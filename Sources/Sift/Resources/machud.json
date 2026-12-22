@@ -12,7 +12,7 @@
       "kind": "windowed",
       "order": 1,
       "capabilities": ["acceptsFileDrop"],
-      "verbs": ["show", "hide", "toggle", "frame", "mode", "navigate", "reveal", "send", "drop"],
+      "verbs": ["show", "hide", "toggle", "frame", "mode", "navigate", "reveal", "find", "findResults", "send", "drop"],
       "settingsSchema": "settings.json"
     }
   ],

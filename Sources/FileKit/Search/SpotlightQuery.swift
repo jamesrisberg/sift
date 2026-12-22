@@ -1,3 +1,4 @@
+import HUDFileSearch
 import Foundation
 
 /// A live Spotlight (`NSMetadataQuery`) search. Results update as the index changes.
@@ -59,9 +60,7 @@ public final class SpotlightQuery {
 
     /// File name contains every term (case and diacritic insensitive).
     nonisolated public static func nameContains(_ query: String) -> NSPredicate {
-        let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        let parts = terms.map { NSPredicate(format: "%K CONTAINS[cd] %@", NSMetadataItemFSNameKey, $0) }
-        return parts.count == 1 ? parts[0] : NSCompoundPredicate(andPredicateWithSubpredicates: parts)
+        FileNameQuery.predicate(query)
     }
 
     /// Items opened within the last `days` days.

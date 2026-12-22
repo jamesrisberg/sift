@@ -6,6 +6,9 @@ All notable changes to Sift are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Continue a MacHUD filename search or browse a snapshot of document matches in Sift. Back restores the folder and filters.
+
 ## [0.4.1] - 2026-12-20
 
 ### Fixed
