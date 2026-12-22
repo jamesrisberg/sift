@@ -117,6 +117,7 @@ final class DropActionTests: XCTestCase {
         host.router.handle("action", args: ["name": "findResults", "q": "confidential", "snapshot": snapshot,
                                            "selected": files[1].path]) { reply = $0 }
         XCTAssertEqual(reply["ok"] as? Bool, true)
+        pane.filter.searchText = "txt"
         settle { !pane.isSearching }
         XCTAssertEqual(pane.visible.map(\.url), files)
         XCTAssertEqual(pane.focus, files[1])

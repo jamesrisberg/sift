@@ -233,10 +233,10 @@ final class BrowserModel: Identifiable {
 
     private func searchTextChanged() {
         guard !settingSearch else { return }
-        searchTask?.cancel()
         let query = filter.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         // Smart views filter their results locally with the search field.
         if let view = virtualView, !view.isSearch { return }
+        searchTask?.cancel()
         guard searchScope != .folder, !query.isEmpty else {
             if virtualView?.isSearch == true { closeVirtualView() }
             return
